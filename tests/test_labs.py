@@ -1,4 +1,7 @@
 import unittest
+from collections import Counter
+
+from biotoolkit.lab4_pdp_bb import distances, partial_digest, spdp
 
 from biotoolkit.lab1_dna import (
     complement, reverse_complement, gc_content, hydrogen_bonds,
@@ -60,6 +63,7 @@ from biotoolkit.lab1_dna import (
 SAMPLE = "ATGCGTTAGCGGCCATTGAATTCAAGCTTGGGGCCCGATATATTAGCGCGCGCGAATT"
 FASTA = ">seq1 test\nATGCGTTAGCGGCCATTGAATTCAAGCTTGG\nGGCCCGATATATTAGCGCGCGCGAATT\n>seq2\nTTTTAAAATATATATAGAATTCAAAA\n"
 
+
 class TestLab1DNA(unittest.TestCase):
     def test_complement(self): self.assertEqual(complement("ATGCGTTAGC"), "TACGCAATCG")
     def test_reverse_complement(self): self.assertEqual(reverse_complement("ATGCGTTAGC"), "GCTAACGCAT")
@@ -69,33 +73,80 @@ class TestLab1DNA(unittest.TestCase):
         self.assertEqual(gc_content(""), 0.0)
     def test_hydrogen_bonds(self): self.assertEqual(hydrogen_bonds("GATTACA"), 16)
     def test_palindromic_sites(self):
-        self.assertTrue(is_palindromic_site("GAATTC")); self.assertTrue(is_palindromic_site("GGCC")); self.assertFalse(is_palindromic_site("GAATTG"))
+        self.assertTrue(is_palindromic_site("GAATTC"))
+        self.assertTrue(is_palindromic_site("GGCC"))
+        self.assertFalse(is_palindromic_site("GAATTG"))
     def test_find_sites_expected_positions(self):
         self.assertEqual(find_sites(SAMPLE, "GAATTC"), [18])
         self.assertEqual(find_sites(SAMPLE, "AAGCTT"), [24])
         self.assertEqual(find_sites(SAMPLE, "GGCC"), [11, 32])
-    def test_find_sites_overlapping(self): self.assertEqual(find_sites("AAAAA", "AAA"), [1, 2, 3])
-    def test_gc_rich_window(self): self.assertEqual(most_gc_rich_window(SAMPLE, 20), (17, "GAATTCAAGCTTGGGGCCCG", 0.6))
+    def test_find_sites_overlapping(self):
+        self.assertEqual(find_sites("AAAAA", "AAA"), [1, 2, 3])
+    def test_gc_rich_window(self):
+        self.assertEqual(most_gc_rich_window(SAMPLE, 20), (17, "GAATTCAAGCTTGGGGCCCG", 0.6))
     def test_parse_fasta(self):
         result = parse_fasta(FASTA)
         self.assertEqual(list(result), ["seq1", "seq2"])
-        self.assertEqual(len(result["seq1"]), 58); self.assertAlmostEqual(gc_content(result["seq1"]), 0.5172413793, places=6)
-        self.assertEqual(len(result["seq2"]), 26); self.assertAlmostEqual(gc_content(result["seq2"]), 0.0769230769, places=6)
-    def test_storage_mb(self): self.assertEqual(storage_mb(3_100_000_000, 2), 775.0)
-    def test_lowercase_normalization(self): self.assertEqual(reverse_complement("atgc"), "GCAT")
+        self.assertEqual(len(result["seq1"]), 58)
+        self.assertAlmostEqual(gc_content(result["seq1"]), 0.5172413793, places=6)
+        self.assertEqual(len(result["seq2"]), 26)
+        self.assertAlmostEqual(gc_content(result["seq2"]), 0.0769230769, places=6)
+    def test_storage_mb(self):
+        self.assertEqual(storage_mb(3_100_000_000, 2), 775.0)
+    def test_lowercase_normalization(self):
+        self.assertEqual(reverse_complement("atgc"), "GCAT")
     def test_empty_sequence_behavior(self):
-        self.assertEqual(complement(""), ""); self.assertEqual(reverse_complement(""), ""); self.assertEqual(find_sites("", "A"), [])
+        self.assertEqual(complement(""), "")
+        self.assertEqual(reverse_complement(""), "")
+        self.assertEqual(find_sites("", "A"), [])
     def test_invalid_nucleotide(self):
-        with self.assertRaises(ValueError): complement("ATNX")
+        with self.assertRaises(ValueError):
+            complement("ATNX")
     def test_fasta_duplicate_and_sequence_before_header(self):
-        with self.assertRaises(ValueError): parse_fasta(">x\nACGT\n>x\nTTTT")
-        with self.assertRaises(ValueError): parse_fasta("ACGT\n>x")
+        with self.assertRaises(ValueError):
+            parse_fasta(">x\nACGT\n>x\nTTTT")
+        with self.assertRaises(ValueError):
+            parse_fasta("ACGT\n>x")
     def test_gc_window_validation(self):
-        with self.assertRaises(ValueError): most_gc_rich_window("ACGT", 5)
-        with self.assertRaises(ValueError): most_gc_rich_window("ACGT", 0)
+        with self.assertRaises(ValueError):
+            most_gc_rich_window("ACGT", 5)
+        with self.assertRaises(ValueError):
+            most_gc_rich_window("ACGT", 0)
     def test_storage_validation(self):
-        with self.assertRaises(ValueError): storage_mb(-1)
+        with self.assertRaises(ValueError):
+            storage_mb(-1)
 
+
+class TestLab4(unittest.TestCase):
+    """Lab 4: Branch and Bound PDP + SPDP."""
+
+    def test_distances_basic(self):
+        self.assertEqual(distances(5, [0, 2, 7, 10]), Counter({5: 2, 3: 1, 2: 1}))
+
+    def test_partial_digest_regression(self):
+        L = [2, 2, 3, 3, 4, 5, 6, 7, 8, 10]
+        sols, stats = partial_digest(L)
+        self.assertEqual(sols, [[0, 2, 4, 7, 10], [0, 3, 6, 8, 10]])
+        self.assertEqual(stats, {"calls": 7, "tested": 10})
+
+    def test_partial_digest_empty(self):
+        sols, stats = partial_digest([])
+        self.assertEqual(sols, [])
+        self.assertEqual(stats, {"calls": 0, "tested": 0})
+
+    def test_partial_digest_small(self):
+        sols, stats = partial_digest([1, 2, 3])
+        self.assertEqual(sols, [[0, 1, 3], [0, 2, 3]])
+
+    def test_spdp(self):
+        w, pairs, maps = spdp([2, 4, 5, 9, 10, 12], [2, 2, 5, 5])
+        self.assertEqual(w, 14)
+        self.assertEqual(pairs, [(2, 12), (4, 10), (5, 9)])
+        self.assertEqual(maps, [[0, 2, 4, 9, 14], [0, 5, 10, 12, 14]])
+
+
+if __name__ == "__main__":
+    unittest.main()
 if __name__ == "__main__": unittest.main()
 
 class TestLab6MotifSearch(unittest.TestCase):
