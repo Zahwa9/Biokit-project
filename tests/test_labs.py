@@ -1,0 +1,46 @@
+import unittest
+from biotoolkit.lab1_dna import (
+    complement, reverse_complement, gc_content, hydrogen_bonds,
+    is_palindromic_site, find_sites, most_gc_rich_window, parse_fasta, storage_mb,
+)
+
+SAMPLE = "ATGCGTTAGCGGCCATTGAATTCAAGCTTGGGGCCCGATATATTAGCGCGCGCGAATT"
+FASTA = ">seq1 test\nATGCGTTAGCGGCCATTGAATTCAAGCTTGG\nGGCCCGATATATTAGCGCGCGCGAATT\n>seq2\nTTTTAAAATATATATAGAATTCAAAA\n"
+
+class TestLab1DNA(unittest.TestCase):
+    def test_complement(self): self.assertEqual(complement("ATGCGTTAGC"), "TACGCAATCG")
+    def test_reverse_complement(self): self.assertEqual(reverse_complement("ATGCGTTAGC"), "GCTAACGCAT")
+    def test_gc_content(self):
+        self.assertEqual(gc_content("ATGCGTTAGC"), 0.5)
+        self.assertAlmostEqual(gc_content("GATTACAGG"), 0.4444444444, places=6)
+        self.assertEqual(gc_content(""), 0.0)
+    def test_hydrogen_bonds(self): self.assertEqual(hydrogen_bonds("GATTACA"), 16)
+    def test_palindromic_sites(self):
+        self.assertTrue(is_palindromic_site("GAATTC")); self.assertTrue(is_palindromic_site("GGCC")); self.assertFalse(is_palindromic_site("GAATTG"))
+    def test_find_sites_expected_positions(self):
+        self.assertEqual(find_sites(SAMPLE, "GAATTC"), [18])
+        self.assertEqual(find_sites(SAMPLE, "AAGCTT"), [24])
+        self.assertEqual(find_sites(SAMPLE, "GGCC"), [11, 32])
+    def test_find_sites_overlapping(self): self.assertEqual(find_sites("AAAAA", "AAA"), [1, 2, 3])
+    def test_gc_rich_window(self): self.assertEqual(most_gc_rich_window(SAMPLE, 20), (17, "GAATTCAAGCTTGGGGCCCG", 0.6))
+    def test_parse_fasta(self):
+        result = parse_fasta(FASTA)
+        self.assertEqual(list(result), ["seq1", "seq2"])
+        self.assertEqual(len(result["seq1"]), 58); self.assertAlmostEqual(gc_content(result["seq1"]), 0.5172413793, places=6)
+        self.assertEqual(len(result["seq2"]), 26); self.assertAlmostEqual(gc_content(result["seq2"]), 0.0769230769, places=6)
+    def test_storage_mb(self): self.assertEqual(storage_mb(3_100_000_000, 2), 775.0)
+    def test_lowercase_normalization(self): self.assertEqual(reverse_complement("atgc"), "GCAT")
+    def test_empty_sequence_behavior(self):
+        self.assertEqual(complement(""), ""); self.assertEqual(reverse_complement(""), ""); self.assertEqual(find_sites("", "A"), [])
+    def test_invalid_nucleotide(self):
+        with self.assertRaises(ValueError): complement("ATNX")
+    def test_fasta_duplicate_and_sequence_before_header(self):
+        with self.assertRaises(ValueError): parse_fasta(">x\nACGT\n>x\nTTTT")
+        with self.assertRaises(ValueError): parse_fasta("ACGT\n>x")
+    def test_gc_window_validation(self):
+        with self.assertRaises(ValueError): most_gc_rich_window("ACGT", 5)
+        with self.assertRaises(ValueError): most_gc_rich_window("ACGT", 0)
+    def test_storage_validation(self):
+        with self.assertRaises(ValueError): storage_mb(-1)
+
+if __name__ == "__main__": unittest.main()
